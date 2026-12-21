@@ -1,0 +1,15 @@
+# Python & virtual environment
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Kredensial & database lokal
+.e5770.env
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Editor
+.DS_Store

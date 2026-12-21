@@ -1,4 +1,4 @@
-# huawei-e5770-linux-monitor
+# Huawei e5770 Monitoring Tools on Linux
 
 Kumpulan script Python dan tools Linux untuk memantau sinyal 4G/LTE, menyimpan telemetri di database SQLite, mengorelasikan kualitas jaringan, serta mengelola SMS pada modem **Huawei E5770**.
 

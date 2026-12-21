@@ -4,6 +4,7 @@ import argparse
 import os
 import sys
 import time
+from pathlib import Path
 from huawei_lte_api.Client import Client
 from huawei_lte_api.Connection import Connection
 from huawei_lte_api.enums.sms import BoxTypeEnum, SortTypeEnum
@@ -17,6 +18,52 @@ ERROR_HINTS = {
     "113018": "Kapasitas penyimpanan SMS modem penuh; hapus sebagian SMS terlebih dahulu.",
 }
 
+
+def load_env_file(env_path):
+    """Baca file .env sederhana tanpa menimpa os.environ yang sudah ada."""
+    path = Path(env_path)
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+def resolve_credentials(args):
+    # Cari .env di folder repo/skrip (prioritas .env, lalu .e5770.env)
+    script_dir = Path(__file__).resolve().parent
+    candidates = [
+        Path.cwd() / ".env",
+        script_dir.parent / ".env",
+        Path.cwd() / ".e5770.env",
+        script_dir.parent / ".e5770.env",
+    ]
+    for env_file in candidates:
+        load_env_file(env_file)
+
+    host = (
+        args.host
+        or os.getenv("E5770_HOST")
+        or "192.168.8.1"
+    )
+    user = (
+        args.user
+        or os.getenv("E5770_USER")
+        or "admin"
+    )
+    password = (
+        args.password
+        or os.getenv("E5770_PASS")
+        or ""
+    )
+    return host, user, password
 
 def extract_messages(resp):
     """Normalisasi hasil xmltodict dari get_sms_list (0, 1, atau banyak SMS)."""
@@ -163,20 +210,19 @@ def build_parser():
     )
     parser.add_argument(
         "--host",
-        default=os.getenv("E5770_HOST", "192.168.8.1"),
-        help="IP modem Huawei (default: 192.168.8.1)",
+        default=None,
+        help="IP modem Huawei (default: dari .env / E5770_HOST / 192.168.8.1)",
     )
     parser.add_argument(
         "-u", "--user",
-        default=os.getenv("E5770_USER", "admin"),
-        help="Username Web UI (default: admin)",
+        default=None,
+        help="Username Web UI (default: dari .env / E5770_USER / admin)",
     )
     parser.add_argument(
         "-p", "--password",
-        default=os.getenv("E5770_PASS", ""),
-        help="Password Web UI (atau set env var E5770_PASS)",
+        default=None,
+        help="Password Web UI (default: dari .env / E5770_PASS)",
     )
-
     sub = parser.add_subparsers(dest="command", required=True)
 
     # 1. Query shortcode & tunggu balasan otomatis
@@ -256,10 +302,12 @@ def main():
     parser = build_parser()
     args = parser.parse_args()
 
-    if args.password:
-        url = f"http://{args.user}:{args.password}@{args.host}/"
+    host, user, password = resolve_credentials(args)
+
+    if password:
+        url = f"http://{user}:{password}@{host}/"
     else:
-        url = f"http://{args.host}/"
+        url = f"http://{host}/"
 
     try:
         with Connection(url) as connection:
